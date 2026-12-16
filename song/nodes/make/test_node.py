@@ -1,6 +1,7 @@
 """노래 노드 넷을 이어서: 만들기 → 듣고 고르기 → 다시 하기 → 사람 확인 → 다듬기 → 시각."""
 from datetime import timedelta
 import json
+from pathlib import Path
 
 import pytest
 
@@ -141,3 +142,20 @@ def test_any_sound_can_be_finished_without_the_gpu(studio, s):
 def test_wrong_settings_are_caught_before_it_runs(studio, song):
     assert any("모르는 노래 모델" in one for one in workflow.look(song(make={"model": "none"})).errors)
     assert any("0과 1 사이" in one for one in workflow.look(song(polish={"strength": 2})).errors)
+
+
+def test_the_mood_is_put_together_from_what_was_picked(studio, s):
+    flow = studio.flow("f", s("05_p", "give", params={"data": {"words": "[Verse 1]\n떡국", "genre.분위기": "hip-hop,", "feel.글": "sung bright"}}),
+                       s("10_m", "song/make", params={"takes": 1, "caption": "{genre.분위기} solo vocal, {feel.글}", "style_more": "clear Korean"}, **{"in": {"lyrics": "words"}}))
+    assert workflow.look(flow).errors == []
+    studio.start(flow)
+    assert studio.comfy.graphs[0]["5"]["inputs"]["tags"] == "hip-hop, solo vocal, sung bright, clear Korean"
+
+
+def test_humming_and_made_up_words_around_the_song_do_not_count(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / "_shared" / "media"))
+    import score
+    words = "이불 밖은 위험해 문틈에 선 찬바람"
+    assert score.rate(words, words) == score.rate(words, f"아르바이트 아라라라 {words} 아 아 아 아 협조해 주신 모든 분들께 감사드립니다") == 0
+    assert score.rate(words, "이불 밖은 위험해 아 아 아 아 아 문틈에 선 찬바람") == 0
+    assert score.rate(words, "이불 밖은 위험해") > 0.4 and score.rate(words, "아 아 아 아") == 1 and score.rate(words, "") == 1  # 빠진 줄은 그대로 셈

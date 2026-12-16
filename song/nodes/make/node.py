@@ -18,6 +18,7 @@ class Make(Node):
         "instrumental": {"type": "bool", "title": "연주만", "default": False, "help": "켜면 가사를 받지 않음: 배경음악"},
         "language": {"type": "str", "title": "부르는 말", "default": "ko", "help": "ko, en, ja처럼 두 글자"},
         "model": {"type": "str", "title": "모델", "default": "sft", "help": "묶음 설정 models의 이름. sft: 감정이 좋음 · turbo: 빠름"},
+        "caption": {"type": "str", "title": "분위기 글 짜기", "default": "", "help": "앞 노드들이 고른 것을 모아 분위기 글을 만듦. 예: {genre.분위기}, {voice.글}, catchy chorus. 비우면 앞 노드가 쓴 분위기 글을 그대로 씀"},
         "style_more": {"type": "str", "title": "늘 붙일 분위기", "default": "", "help": "모든 곡의 분위기 글 뒤에 붙음. 예: clear Korean pronunciation, vocal-forward mix"},
         "temperature": {"type": "float", "title": "변화의 크기", "min": 0, "default": 0.85, "help": "클수록 후보끼리 많이 다름"},
         "seed": {"type": "int", "title": "시작 번호", "default": 0, "help": "같은 번호면 같은 노래. 0이면 편마다 다르게"},
@@ -26,8 +27,8 @@ class Make(Node):
     gives = ["file:songs", "songs.made"]
 
     def reads(self, step, params):
-        own = [one for one in super().reads(step, params) if not (params.get("instrumental") and one == "lyrics")]
-        return list(dict.fromkeys([*own, *(name for key in ("bpm", "key", "seconds") for name in tools.asked(params.get(key)))]))
+        own = [one for one in super().reads(step, params) if not (params.get("instrumental") and one == "lyrics" or params.get("caption") and one == "caption")]
+        return list(dict.fromkeys([*own, *(name for key in ("bpm", "key", "seconds", "caption") for name in tools.asked(params.get(key)))]))
 
     def check(self, step, later, flow_gives):
         try:
@@ -56,7 +57,7 @@ class Make(Node):
         else:
             first = max((one["seed"] for one in had), default=(params["seed"] or job.id * 100 + 1) - 1) + 1
         model = tools.model(params["model"])
-        song = {"caption": ", ".join(part.strip().rstrip(",") for part in (str(job.data["caption"]), params["style_more"]) if part.strip()),
+        song = {"caption": ", ".join(part.strip().rstrip(",") for part in (tools.fill(params["caption"], job.data) if params["caption"] else str(job.data["caption"]), params["style_more"]) if part.strip()),
                 "lyrics": lyrics, "language": params["language"],
                 "bpm": int(tools.number(params["bpm"], job.data, "빠르기", 30, 300)), "key": tools.fill(params["key"], job.data).strip() or "C major",
                 "seconds": tools.number(params["seconds"], job.data, "길이", 10, 600), "temperature": params["temperature"], "top_p": model["top_p"]}

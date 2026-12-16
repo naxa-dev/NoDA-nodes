@@ -15,6 +15,7 @@ import sys
 import numpy as np
 
 import asr_check
+import score
 import timing
 
 WINDOW = 5.0
@@ -70,7 +71,7 @@ def takes(ear, asked: dict) -> dict:
     script, found = sung(asked["lyrics"]), {}
     for path in map(Path, asked["files"]):
         text, words = listen(ear, load(path), script)
-        wrong = asr_check.error_rate(script, text)
+        wrong = score.rate(script, text)
         credits = sum(text.count(one) for one in CREDITS)
         looped = max((text.count(word) for word in set(text.split()) if len(word) >= 2), default=0) >= 12
         found[path.name] = {"wrong": wrong, "missing": asr_check.missing_words(script, text) if asked["language"] == "ko" else lost(script, text), "text": text.strip(),
@@ -99,7 +100,7 @@ def listen(ear, sound, script: str) -> tuple[str, list[dict]]:
     except (IndexError, ValueError) as exc:  # transformers가 낱말 시각을 풀다 가끔 냄
         print(f"통째로 듣기는 실패({type(exc).__name__}), 나눠 들은 것을 씀", flush=True)
         return pieces, words
-    if asr_check.error_rate(script, whole["text"]) < asr_check.error_rate(script, pieces):
+    if score.rate(script, whole["text"]) < score.rate(script, pieces):
         return whole["text"], timed(whole.get("chunks", []), 0.0)
     return pieces, words
 
