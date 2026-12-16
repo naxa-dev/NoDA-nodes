@@ -1,0 +1,8 @@
+{
+  "name": "comfy",
+  "version": "0.1.0",
+  "base": ">=1,<2",
+  "description": "이 PC의 ComfyUI에 일을 맡기는 공용 코드와 점검. 그림·노래 노드가 같이 씀",
+  "resources": ["comfy"],
+  "settings": {"url": "http://127.0.0.1:8188", "busy_minutes": 60}
+}
