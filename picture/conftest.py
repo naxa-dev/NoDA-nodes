@@ -71,13 +71,15 @@ def studio(noda, monkeypatch):
         monkeypatch.setattr(api, "LOOK_S", 0)
 
         def look(ctx, asked, work):
-            Path(asked["sheets"]).mkdir(parents=True, exist_ok=True)
-            (Path(asked["sheets"]) / "1.jpg").write_bytes(b"sheet")
+            for folder in asked["sheets"]:
+                Path(folder).mkdir(parents=True, exist_ok=True)
+                (Path(folder) / "1.jpg").write_bytes(b"sheet")
+            noda.shown.append([name for name, _ in list(asked["sheets"].values())[1]])
             now = seen.pop(0) if seen else {}
             return {number: {"letters": [], "faces": []} | now.get(number, {}) for number in asked["files"]}
         monkeypatch.setattr(tools, "look", look)
     monkeypatch.setattr(packs, "mount", mount)
-    noda.comfy, noda.seen = comfy, seen
+    noda.comfy, noda.seen, noda.shown = comfy, seen, []
     yield noda
     comfy.server.shutdown()
     comfy.server.server_close()

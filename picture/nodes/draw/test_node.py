@@ -42,6 +42,7 @@ def test_only_the_wrong_ones_again(studio, flow):
     assert studio.status(job) == "needs_person" and len(studio.comfy.graphs) == 1 + 3 + 2 + 1
     assert [one["seed"] for one in studio.data_of(job)["pictures.made"]] == [7, 9, 8] and studio.comfy.uploads == 2
     before = settings.data_dir() / studio.job(job)["folder"] / "picture/before"
+    assert studio.shown == [["0", "1", "2", "3"], ["0", "1", "2", "3"], ["0", "1", "2", "3"]]  # 합격하기 전에는 아무도 안 본 것
     assert sorted(one.name for one in before.iterdir()) == ["02_7.png", "02_8.png", "03_7.png"]
 
 
@@ -52,6 +53,7 @@ def test_a_person_says_what_to_change(studio, flow, claude):
     studio.go()
     assert studio.status(job) == "needs_person", jobs.why_failed(studio.job(job))
     assert len(studio.comfy.graphs) == 5 and "heavy snow falling" in studio.comfy.texts()[-1] and "2번은 눈 오게" in json.dumps(claude.calls()[0]["stdin"], ensure_ascii=False)
+    assert studio.shown == [["0", "1", "2", "3"], ["0", "2"]]  # 고친 것만 다시 봄
     studio.seen[:] = [{"1": {"letters": ["ABC"]}}]  # 그 뒤 다른 것을 다시 그려도 고친 장면은 그대로
     jobs.answer(studio.con, job, "redo", reason="1번 다시")
     claude.say({"answer": {"scenes": [{"no": 1, "scene": "HERO running after a bus, snowy street"}]}})
