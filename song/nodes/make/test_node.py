@@ -38,7 +38,8 @@ def test_two_are_enough_when_one_is_clear(studio, song):
     jobs.answer(studio.con, job, "ok")
     studio.go()
     assert studio.status(job) == "done", jobs.why_failed(studio.job(job))
-    refined = studio.comfy.graphs[2]
+    assert "5" not in studio.comfy.graphs[2] and studio.comfy.graphs[2]["7"] == studio.comfy.graphs[3]["7"]  # 시작할 소리는 먼저 따로
+    refined = studio.comfy.graphs[3]
     assert (refined["8"]["inputs"]["denoise"], refined["8"]["inputs"]["steps"], refined["7"]["class_type"], refined["5"]["inputs"]["seed"]) == (0.6, 8, "VAEEncodeAudio", 2)
     assert studio.data_of(job)["polish.used"] == "0.6" and studio.made == [("s2_60.flac", "master"), ("final.wav", "final.mp3")]
     assert file(studio, job, "song/lines.srt").read_text("utf-8").startswith("1\n00:00:23,891 --> 00:00:27,500\n이 맛이 새해의 기쁨\n") and len(studio.data_of(job)["lines"]) == 2
@@ -49,6 +50,27 @@ def test_more_are_made_only_when_none_is_clear(studio, song):
     job = studio.start(song())
     assert len(studio.comfy.graphs) == 4 and studio.data_of(job)["song.picked"] == "s3.flac" and studio.status(job) == "needs_person"  # 넷이면 그중 나은 것으로
     assert [len(asked["files"]) for what, asked in studio.ears.asked] == [2, 2]  # 들은 것은 또 듣지 않음
+
+
+@pytest.mark.parametrize("clear", [True, False])
+def test_new_words_when_the_songs_stay_unclear(studio, s, claude, clear):
+    """90%가 안 되면: 같은 가사로 한 번 더 → 안 들린 말을 알려 가사를 바꿈 → 그래도 안 되면 사람에게."""
+    claude.say({"answer": {"part_1": "[Verse 1]\n떡국", "part_2": "pop"}}, {"answer": {"part_1": "[Verse 1]\n우유", "part_2": "pop"}})
+    back = {"until": {"song.verdict": "PASS"}, "max": 1}
+    flow = studio.flow("yt/me/words", s("05_write", "ai_check", params={"answer": "fields", "fields": ["가사", "분위기"], "prompt": "써 줘"}),
+                       s("10_make", "song/make", params={"seed": 1}, **{"in": {"lyrics": "write.가사", "caption": "write.분위기"}}),
+                       s("15_hear", "song/hear", params={"good": 0.1, "most": 0.1}, **{"in": {"lyrics": "write.가사"}}),
+                       s("20_again", "loop", params=back | {"to": "make", "on_max": "go"}), s("25_words", "loop", params=back | {"to": "write", "say": "song.hard"}))
+    studio.ears.wrong = {f"s{number}.flac": 0.12 for number in range(1, 9)} | ({"s6.flac": 0.1} if clear else {})
+    assert workflow.look(flow).errors == []
+    job = studio.start(flow)
+    data = studio.data_of(job)
+    if clear:
+        assert studio.status(job) == "done" and data["song.picked"] == "s6.flac" and [one["seed"] for one in data["songs.made"]] == [5, 6]  # 앞 가사의 곡과 섞이지 않음
+    else:
+        assert studio.status(job) == "needs_person" and [one["seed"] for one in data["songs.made"]] == [5, 6, 7, 8] and len(claude.calls()) == 2  # 끝없이 돌지 않음
+    asked = json.dumps(claude.calls()[1]["stdin"], ensure_ascii=False)
+    assert "안 들린 말(자주 안 들린 것부터): 떡국" in asked and "지난 가사" in asked and "88%만" in asked
 
 
 def test_nobody_sings(studio, song):

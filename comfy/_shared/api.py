@@ -80,10 +80,10 @@ def rest(ctx, must: bool = True) -> Result | None:
     return Result("wait", f"ComfyUI가 다른 일 {count}개를 하는 중", resume_at=settings.now() + timedelta(minutes=1))
 
 
-def free() -> None:
-    """모델을 GPU에서 내림: 다른 종류의 모델이 쓸 자리를 비움. 꺼져 있으면 비울 것도 없음."""
+def free(keep: bool = False) -> None:
+    """모델을 GPU에서 내림: 다른 종류의 모델이 쓸 자리를 비움. 꺼져 있으면 비울 것도 없음. keep이면 계산해 둔 것은 남겨, 조금만 바꿔 또 맡길 때 앞부분을 다시 하지 않음."""
     try:
-        _post("/free", {"unload_models": True, "free_memory": True})
+        _post("/free", {"unload_models": True, "free_memory": not keep})
     except ComfyError:
         pass
 

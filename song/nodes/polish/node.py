@@ -69,13 +69,15 @@ class Polish(Node):
                 if wait := api.rest(ctx):
                     return wait, ""
                 api.upload(picked, f"noda_{job.id}_{song['seed']}.flac")
-                api.run(tools.graph(song, audio_of=model, start=f"noda_{job.id}_{song['seed']}.flac", denoise=strength), {tools.SAVED: path},
+                order = tools.graph(song, audio_of=model, start=f"noda_{job.id}_{song['seed']}.flac", denoise=strength)
+                api.run(tools.start_only(order), {})
+                api.run(order, {tools.SAVED: path},
                         say=lambda line: ctx.log.info("다듬기: %s", line))
             lost = [one for one in (picked, path) if str(one.name) not in clear]
             if lost:
                 if wait := api.rest(ctx):
                     return wait, ""
-                api.free()
+                api.free(keep=True)  # 세기만 바꿔 또 할 수 있음
                 clear |= tools.ears(ctx, "lines_clear", about | {"files": [str(one) for one in lost]}, work)
             rise = [after - before for before, after in zip(clear[picked.name], clear[path.name])]
             if not rise or max(rise) <= params["line_rise"] and sum(rise) / len(rise) <= params["mean_rise"]:

@@ -44,8 +44,9 @@ class Make(Node):
 
     @staticmethod
     def _run(job, ctx, params):
-        had = job.data.get("songs.made") or []
-        if had and job.data.get("song.verdict") == "PASS":  # 잘 부른 곡이 있는데 돌아옴: 사람이 그 노래가 마음에 안 든 것. 앞의 것은 후보에서 뺌
+        had, lyrics = job.data.get("songs.made") or [], "[Instrumental]" if params["instrumental"] else str(job.data["lyrics"]).strip()
+        # 잘 부른 곡이 있는데 돌아옴: 사람이 그 노래가 마음에 안 든 것. 가사가 바뀜: 앞의 곡은 다른 노래. 둘 다 앞의 것은 후보에서 뺌
+        if had and (job.data.get("song.verdict") == "PASS" or had[-1]["lyrics"] != lyrics):
             old = job.path("songs_before")
             old.mkdir(exist_ok=True)
             for one in had:
@@ -56,7 +57,7 @@ class Make(Node):
             first = max((one["seed"] for one in had), default=(params["seed"] or job.id * 100 + 1) - 1) + 1
         model = tools.model(params["model"])
         song = {"caption": ", ".join(part.strip().rstrip(",") for part in (str(job.data["caption"]), params["style_more"]) if part.strip()),
-                "lyrics": "[Instrumental]" if params["instrumental"] else str(job.data["lyrics"]).strip(), "language": params["language"],
+                "lyrics": lyrics, "language": params["language"],
                 "bpm": int(tools.number(params["bpm"], job.data, "빠르기", 30, 300)), "key": tools.fill(params["key"], job.data).strip() or "C major",
                 "seconds": tools.number(params["seconds"], job.data, "길이", 10, 600), "temperature": params["temperature"], "top_p": model["top_p"]}
         if not song["lyrics"]:

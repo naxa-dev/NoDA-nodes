@@ -59,6 +59,14 @@ def graph(song: dict, *, audio_of: dict, start: str | None = None, denoise: floa
     return made
 
 
+def start_only(made: dict) -> dict:
+    """graph(start=…)에서 시작할 소리를 읽어 들이는 부분만. 이것을 먼저 따로 맡기면 다음 작업이 그 결과를 이어 씀.
+
+    한 작업에 같이 두면 ComfyUI가 읽기를 먼저 하고, 그 뒤의 작곡 계산(LM)이 스무 배 느려짐(12-16 같은 곡으로 잼: 13분 21초 → 12초 + 2분 31초).
+    """
+    return {number: made[number] for number in ("4", "7", "11")} | {"12": {"class_type": "PreviewAny", "inputs": {"source": ["7", 0]}}}
+
+
 SAVED = "10"  # 소리를 남기는 노드 번호
 
 

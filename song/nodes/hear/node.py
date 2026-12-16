@@ -19,7 +19,7 @@ class Hear(Node):
         "language": {"type": "str", "title": "부르는 말", "default": "ko", "help": "ko, en, ja처럼 두 글자"},
     }
     needs = ["file:songs", "lyrics"]
-    gives = ["file:song/picked.flac", "file:song/words.json", "song.verdict", "song.items", "song.heard", "song.picked"]
+    gives = ["file:song/picked.flac", "file:song/words.json", "song.verdict", "song.items", "song.heard", "song.picked", "song.hard"]
 
     def run(self, job, ctx, params):
         try:
@@ -58,6 +58,10 @@ class Hear(Node):
         shutil.copy2(work / f"{best.stem}.words.json", job.path("song/words.json"))
         lost = f". 안 들린 말: {', '.join(seen['missing'][:8])}" if seen["missing"] else ""
         told = f"{best.name}: 가사와 {100 * (1 - seen['wrong']):.0f}% 맞음{lost}" if not seen["no_voice"] else f"{best.name}: 노래하는 목소리가 들리지 않음"
+        heard = [set(one["missing"]) for one in kept.values() if not one["no_voice"]]
+        hard = sorted({word for one in heard for word in one}, key=lambda word: (-sum(word in one for one in heard), word))
         return Result("ok", f"{'합격' if passed else '불합격'}. {told}", data={
             "song.verdict": "PASS" if passed else "FAIL", "song.heard": told, "song.picked": best.name, "song.all": kept,
+            "song.hard": f"이 가사로 노래 {len(files)}곡을 만들었지만 가장 나은 것도 가사와 {100 * (1 - seen['wrong']):.0f}%만 맞았습니다. 잘 안 들린 말(자주 안 들린 것부터): {', '.join(hard[:12]) or '없음'}. "
+                         f"이 말이 든 줄을 받침이 적고 소리 내기 쉬운 말로 바꾸고, 나머지 줄과 순서는 그대로 두세요.\n\n지난 가사:\n{job.data['lyrics']}",
             "song.items": [] if passed else [{"what": best.name, "problem": told.partition(": ")[2], "fix": "다른 번호로 더 만들거나, 분위기 글에서 목소리를 앞에 적기"}]})
