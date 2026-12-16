@@ -35,6 +35,9 @@ def number(value, data: dict, what: str, low: float, high: float) -> float:
     return float(found[0])
 
 
+PEEK = {"12": {"class_type": "PreviewAny", "inputs": {"source": ["5", 0]}}}  # 작곡 결과를 보여 주기만 하는 칸
+
+
 def graph(song: dict, *, audio_of: dict, start: str | None = None, denoise: float = 1.0) -> dict:
     """ACE-Step 1.5 작업표. audio_of는 모델 하나의 설정(pack.json settings.models). start가 있으면 그 소리에서 시작해 denoise만큼만 새로 만듦."""
     clips, seconds = own("clips"), float(song["seconds"])
@@ -56,6 +59,9 @@ def graph(song: dict, *, audio_of: dict, start: str | None = None, denoise: floa
     if start:
         made["11"] = {"class_type": "LoadAudio", "inputs": {"audio": start}}
         made["7"] = {"class_type": "VAEEncodeAudio", "inputs": {"audio": ["11", 0], "vae": ["4", 0]}}
+        # 소리 읽기(7)는 잠깐 GPU 16GB를 다 씀. 그 뒤에 작곡 모델이 올라오면 2.4GB만 올라간 채 끝까지 13분이 걸림(12-17 재현).
+        # ComfyUI는 보여 주는 칸(12)에 이어진 일을 먼저 하므로, 작곡(5)이 늘 소리 읽기보다 앞에 옴
+        made |= PEEK
     return made
 
 
@@ -64,7 +70,7 @@ def composed(made: dict) -> dict:
 
     12-16 같은 곡으로 잼: 두 곡 460초 → 380초, 다듬기 160초(가끔 13분) → 79초. 나온 소리는 똑같음.
     """
-    return {number: made[number] for number in ("3", "5")} | {"12": {"class_type": "PreviewAny", "inputs": {"source": ["5", 0]}}}
+    return {number: made[number] for number in ("3", "5")} | PEEK
 
 
 SAVED = "10"  # 소리를 남기는 노드 번호

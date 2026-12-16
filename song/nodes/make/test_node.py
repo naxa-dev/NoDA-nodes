@@ -52,8 +52,9 @@ def test_composed_once_when_comfyui_remembers(studio, song):
     jobs.answer(studio.con, job, "ok")
     studio.go()
     asked = studio.comfy.graphs
-    assert studio.status(job) == "done" and ["8" in one for one in asked] == [False, False, True, True, False, True]
-    assert asked[0]["5"] == asked[2]["5"] and asked[1]["5"] == asked[3]["5"] == asked[4]["5"] == asked[5]["5"]  # 하나라도 다르면 다시 계산함
+    assert studio.status(job) == "done" and ["8" in one for one in asked] == [False, False, True, True, True]
+    assert asked[0]["5"] == asked[2]["5"] and asked[1]["5"] == asked[3]["5"] == asked[4]["5"]  # 하나라도 다르면 다시 계산함
+    assert asked[4]["12"]["inputs"]["source"] == ["5", 0] and asked[4]["7"]["class_type"] == "VAEEncodeAudio"  # 작곡이 소리 읽기보다 먼저: 아니면 13분
 
 
 def test_more_are_made_only_when_none_is_clear(studio, song):

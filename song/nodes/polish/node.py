@@ -70,8 +70,6 @@ class Polish(Node):
                     return wait, ""
                 api.upload(picked, f"noda_{job.id}_{song['seed']}.flac")
                 order = tools.graph(song, audio_of=model, start=f"noda_{job.id}_{song['seed']}.flac", denoise=strength)
-                if api.remembers():  # 만들 때의 작곡을 이어 씀. 그 사이 ComfyUI를 껐다 켰으면 여기서 다시 함
-                    api.run(tools.composed(order), {})
                 api.run(order, {tools.SAVED: path}, say=lambda line: ctx.log.info("다듬기: %s", line))
             lost = [one for one in (picked, path) if str(one.name) not in clear]
             if lost:
