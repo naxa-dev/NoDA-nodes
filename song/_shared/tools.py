@@ -27,6 +27,8 @@ def asked(value) -> list[str]:
 def number(value, data: dict, what: str, low: float, high: float) -> float:
     """param에 바로 적은 수나, 앞 노드가 쓴 글 속의 수("약 112 BPM")."""
     text = fill(str(value), data)
+    if span := re.search(r"(\d+)\s*[~∼–-]\s*(\d+)", text):  # "126~140"이면 가운데
+        return min(high, max(low, round((float(span[1]) + float(span[2])) / 2)))
     found = re.search(r"\d+(?:\.\d+)?", text)
     if not found or not low <= float(found[0]) <= high:
         raise SongError(f"{what}에는 {low:g}에서 {high:g} 사이의 수가 있어야 함: {text[:60] or '비어 있음'}")

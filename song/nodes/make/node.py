@@ -12,7 +12,7 @@ class Make(Node):
     uses = ["comfy"]
     params = {
         "takes": {"type": "int", "title": "한 번에 몇 곡", "min": 1, "default": 2, "help": "되돌아오면 이만큼 더 만듦"},
-        "bpm": {"type": "str", "title": "빠르기(BPM)", "default": "110", "help": "수를 적거나 {기획.빠르기}처럼 앞 노드가 쓴 것의 이름. 글 속의 첫 수를 씀"},
+        "bpm": {"type": "str", "title": "빠르기(BPM)", "default": "110", "help": "수를 적거나 {기획.빠르기}처럼 앞 노드가 쓴 것의 이름. 글 속의 첫 수를 쓰고, 126~140이면 가운데"},
         "key": {"type": "str", "title": "조", "default": "C major", "help": "예: A minor. {이름}도 됨"},
         "seconds": {"type": "str", "title": "길이(초)", "default": "180", "help": "수나 {이름}. 10초에서 600초"},
         "instrumental": {"type": "bool", "title": "연주만", "default": False, "help": "켜면 가사를 받지 않음: 배경음악"},

@@ -104,9 +104,9 @@ def test_why_it_did_not_work_is_told(studio, song):
 
 
 def test_music_without_words_needs_no_lyrics(studio, s):
-    flow = studio.flow("bgm", s("05_p", "give", params={"data": {"caption": "calm piano"}}), s("10_m", "song/make", params={"instrumental": True, "takes": 1, "seconds": "30", "model": "turbo"}))
+    flow = studio.flow("bgm", s("05_p", "give", params={"data": {"caption": "calm piano"}}), s("10_m", "song/make", params={"instrumental": True, "takes": 1, "seconds": "30", "model": "turbo", "bpm": "126~140"}))
     assert workflow.look(flow).errors == []
-    assert studio.status(studio.start(flow)) == "done" and studio.comfy.graphs[0]["5"]["inputs"]["lyrics"] == "[Instrumental]" and studio.comfy.graphs[0]["8"]["inputs"]["steps"] == 8
+    assert studio.status(studio.start(flow)) == "done" and studio.comfy.graphs[0]["5"]["inputs"]["lyrics"] == "[Instrumental]" and studio.comfy.graphs[0]["8"]["inputs"]["steps"] == 8 and studio.comfy.graphs[0]["5"]["inputs"]["bpm"] == 133
 
 
 def test_any_sound_can_be_finished_without_the_gpu(studio, s):
