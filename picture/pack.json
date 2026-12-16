@@ -1,0 +1,23 @@
+{
+  "name": "picture",
+  "version": "0.1.0",
+  "base": ">=1,<2",
+  "description": "장면 글로 그림을 그리고(같은 사람을 장면마다 그대로), 글자와 얼굴 자리를 검사함",
+  "requires": ["comfy"],
+  "files": [
+    {
+      "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx",
+      "path": "picture/face_detection_yunet_2023mar.onnx",
+      "size": 232589,
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    }
+  ],
+  "programs": ["media_python"],
+  "settings": {
+    "unet": "flux-2-klein-4b.safetensors",
+    "clip": "qwen_3_4b_fp8_mixed.safetensors",
+    "vae": "flux2-vae.safetensors",
+    "steps": 4,
+    "face_model": "picture/face_detection_yunet_2023mar.onnx"
+  }
+}
