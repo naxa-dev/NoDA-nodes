@@ -11,6 +11,7 @@ class On(Node):
     uses = ["comfy_app"]
     readies = ["comfy"]
     params = {
+        "wait": {"type": "bool", "title": "켜질 때까지 기다리기", "default": True, "help": "끄면 켜기만 하고 바로 다음 노드로 감. flow 맨 앞에 두면 켜지는 동안 다른 일을 함. 쓰기 바로 앞에는 켠 것을 하나 더 두세요"},
         "models": {"type": "list", "title": "있어야 할 모델 파일", "default": [], "help": "파일 이름. 하나라도 없으면 여기서 멈추고 알려 줌. 비우면 보지 않음"},
         "wait_s": {"type": "int", "title": "몇 초까지 기다리기", "min": 10, "default": 300, "help": "켜지는 데 보통 1분 안쪽"},
     }
@@ -18,6 +19,9 @@ class On(Node):
     def run(self, job, ctx, params):
         try:
             had = app.ready()
+            if not had and not params["wait"]:
+                app.launch()
+                return Result("ok", "켜는 중. 기다리지 않고 다음으로")
             if not had:
                 ctx.log.info("ComfyUI가 꺼져 있어 켭니다")
                 app.start(params["wait_s"], say=ctx.log.info)

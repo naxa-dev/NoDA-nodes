@@ -10,7 +10,10 @@ def steps():
 
 
 def check():
+    import sys
+
     from common import packs
-    packs.mount()
+    if packs.SHARED not in sys.modules:
+        packs.mount()
     from noda_packs.comfy import app
     return None if app.ready() else app.find()[1]

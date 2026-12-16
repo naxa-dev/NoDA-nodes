@@ -62,6 +62,33 @@ def test_without_the_node_it_still_stops_before_starting(comfy, s):
     assert comfy.status(job) == "failed" and "꺼져 있음" in jobs.why_failed(comfy.job(job))
 
 
+def test_started_early_and_waited_for_later(comfy, s):
+    flow = comfy.flow("f", s("05_early", "comfy/on", params={"wait": False}), s("10_on", "comfy/on"), s("15_use", "noop", uses=["comfy"]))
+    job = comfy.start(flow)
+    assert comfy.status(job) == "done", jobs.why_failed(comfy.job(job))
+    assert "기다리지 않고" in comfy.con.execute("SELECT message FROM steps WHERE job_id=? AND step='early'", (job,)).fetchone()[0] and run_code.launched("comfyui")
+
+
+def test_on_the_dashboard(comfy):
+    from common import apps
+    look = lambda: {one["name"]: one["state"] for one in apps.look(apps.load())}["comfyui"]
+    assert look() == "off" and "켜는 중" in apps.turn("comfyui", True)
+    while look() == "starting":
+        pass
+    assert look() == "on" and "이미" in apps.turn("comfyui", True)
+    (comfy.data / "programs" / "comfyui.json").rename(comfy.data / "programs" / "x.json")  # 사람이 켠 것처럼: 주소로 찾아 끔
+    assert "껐습니다" in apps.turn("comfyui", False) and look() == "off"
+    comfy.make(busy="[[0, 'x']]")
+    apps.turn("comfyui", True)
+    while look() == "starting":
+        pass
+    with pytest.raises(ValueError, match="일하는 중"):
+        apps.turn("comfyui", False)
+    comfy.override(**{"packs.comfy.url": comfy.url, "packs.comfy.comfy_python": ""})
+    run_code.close("comfyui")
+    assert look() == "none"
+
+
 def test_busy_is_left_on(comfy, s):
     comfy.make(busy="[[0, 'x']]")
     job = comfy.start(comfy.flow("f", s("05_on", "comfy/on"), s("10_off", "comfy/off")))

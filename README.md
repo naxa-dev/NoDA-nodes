@@ -16,6 +16,7 @@ run.py packs list               받은 것
   nodes/<노드>/      node.py  test_node.py  (prompt.md  schema.json)
   _shared/           이 묶음의 노드들이 같이 쓰는 코드와 자료
   checks/<자원>.py   이 묶음이 쓰는 것이 준비됐는지 보는 점검
+  apps/<이름>.py     대시보드에서 보고 켜고 끌 프로그램: TITLE, state(), start(), stop()
 ```
 
 ```json

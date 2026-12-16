@@ -1,0 +1,8 @@
+{
+  "name": "ollama",
+  "version": "0.1.0",
+  "base": ">=1,<2",
+  "description": "이 PC의 Ollama가 켜져 있는지 보고 켜고 끔",
+  "programs": ["ollama?"],
+  "settings": {"url": "http://127.0.0.1:11434"}
+}

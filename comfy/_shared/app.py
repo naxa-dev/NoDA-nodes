@@ -33,8 +33,8 @@ def find() -> tuple[Path | None, str | None]:
     return None, f"{written} 가까이에 ComfyUI의 main.py가 없음"
 
 
-def start(wait_s: float, say=lambda line: None) -> None:
-    """켜고 일을 받을 때까지 기다림. 이미 켜는 중이면 기다리기만."""
+def launch() -> None:
+    """켜기만 하고 바로 돌아옴. 이미 켜는 중이면 그대로 둠."""
     main, wrong = find()
     if wrong:
         raise api.ComfyError(wrong)
@@ -43,6 +43,11 @@ def start(wait_s: float, say=lambda line: None) -> None:
         raise api.ComfyError(f"다른 PC의 ComfyUI는 켤 수 없음: {api.address()}")
     if not run_code.launched(NAME):
         run_code.launch(NAME, [PYTHON, "-s", str(main), "--listen", "127.0.0.1", "--port", str(at.port or 8188), "--disable-auto-launch"])
+
+
+def start(wait_s: float, say=lambda line: None) -> None:
+    """켜고 일을 받을 때까지 기다림."""
+    launch()
     began = told = time.monotonic()
     while not ready():
         if not run_code.launched(NAME):
