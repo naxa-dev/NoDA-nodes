@@ -59,6 +59,11 @@ def busy() -> int:
     return len(found.get("queue_running") or []) + len(found.get("queue_pending") or [])
 
 
+def models() -> set[str]:
+    """ComfyUI가 아는 모델 파일 이름 모두(폴더 안의 것은 그 이름만)."""
+    return {name.replace("\\", "/").rpartition("/")[2] for folder in json.loads(_ask("/models")) for name in json.loads(_ask(f"/models/{folder}"))}
+
+
 def rest(ctx, must: bool = True) -> Result | None:
     """ComfyUI가 다른 일을 하고 있으면 기다렸다 다시 오라는 결과, 비었으면 None. 노드는 이것이 오면 그대로 돌려줌.
 
