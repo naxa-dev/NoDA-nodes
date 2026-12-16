@@ -59,6 +59,15 @@ def busy() -> int:
     return len(found.get("queue_running") or []) + len(found.get("queue_pending") or [])
 
 
+def remembers() -> bool:
+    """계산해 둔 것을 다음 작업까지 남기게 켜졌는지(pack.json의 start_args). 그냥 켜면 빈 메모리가 PC 전체보다 적다는 이유로 늘 버림."""
+    try:
+        argv = json.loads(_ask("/system_stats"))["system"].get("argv") or []
+    except (ComfyError, ValueError, KeyError):
+        return False
+    return any(one.split("=")[0] in ("--cache-ram", "--cache-lru") for one in argv)
+
+
 def models() -> set[str]:
     """ComfyUI가 아는 모델 파일 이름 모두(폴더 안의 것은 그 이름만)."""
     return {name.replace("\\", "/").rpartition("/")[2] for folder in json.loads(_ask("/models")) for name in json.loads(_ask(f"/models/{folder}"))}

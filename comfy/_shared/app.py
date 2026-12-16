@@ -42,7 +42,7 @@ def launch() -> None:
     if at.hostname not in ("127.0.0.1", "localhost"):
         raise api.ComfyError(f"다른 PC의 ComfyUI는 켤 수 없음: {api.address()}")
     if not run_code.launched(NAME):
-        run_code.launch(NAME, [PYTHON, "-s", str(main), "--listen", "127.0.0.1", "--port", str(at.port or 8188), "--disable-auto-launch"])
+        run_code.launch(NAME, [PYTHON, "-s", str(main), "--listen", "127.0.0.1", "--port", str(at.port or 8188), "--disable-auto-launch", *packs.settings_of("comfy")["start_args"]])
 
 
 def start(wait_s: float, say=lambda line: None) -> None:

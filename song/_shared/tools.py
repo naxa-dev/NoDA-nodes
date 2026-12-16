@@ -59,12 +59,12 @@ def graph(song: dict, *, audio_of: dict, start: str | None = None, denoise: floa
     return made
 
 
-def start_only(made: dict) -> dict:
-    """graph(start=…)에서 시작할 소리를 읽어 들이는 부분만. 이것을 먼저 따로 맡기면 다음 작업이 그 결과를 이어 씀.
+def composed(made: dict) -> dict:
+    """작곡 계산(LM)만. 여러 곡이면 이것을 먼저 다 해 둠: 9GB 모델을 곡마다 바꿔 올리지 않고, 다듬을 때도 이 결과를 이어 씀.
 
-    한 작업에 같이 두면 ComfyUI가 읽기를 먼저 하고, 그 뒤의 작곡 계산(LM)이 스무 배 느려짐(12-16 같은 곡으로 잼: 13분 21초 → 12초 + 2분 31초).
+    12-16 같은 곡으로 잼: 두 곡 460초 → 380초, 다듬기 160초(가끔 13분) → 79초. 나온 소리는 똑같음.
     """
-    return {number: made[number] for number in ("4", "7", "11")} | {"12": {"class_type": "PreviewAny", "inputs": {"source": ["7", 0]}}}
+    return {number: made[number] for number in ("3", "5")} | {"12": {"class_type": "PreviewAny", "inputs": {"source": ["5", 0]}}}
 
 
 SAVED = "10"  # 소리를 남기는 노드 번호

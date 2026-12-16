@@ -24,7 +24,7 @@ class LineTimes(Node):
             if params["exact"]:
                 if wait := api.rest(ctx, must=False):
                     return wait
-                api.free()
+                api.free(keep=True)
             lines = tools.ears(ctx, "lines", {"file": str(job.path("song/final.wav")), "words": str(job.path("song/words.json")), "lyrics": str(job.data["lyrics"]),
                                               "sections": params["sections"], "exact": params["exact"], "language": params["language"]}, job.path("song/listen"))["lines"]
         except (tools.SongError, api.ComfyError) as exc:

@@ -132,7 +132,7 @@ FILLERS = ("자막", "제공", "구독", "시청", "감사합니다", "고맙습
 def cleaned(text):
     """Whisper's made-up words dropped and a phrase it looped kept once ("A A A A" -> "A")."""
     words = [w for w in text.split() if not any(f in w for f in FILLERS)]
-    return re.sub(r"(\S.{2,}?)(?:\s+)+", r"", " ".join(words))
+    return re.sub(r"(\S.{2,}?)(?:\s+\1)+", r"\1", " ".join(words))
 
 
 def line_heard(asr, audio16, spans, texts, befores=(1.0, 0.6, 0.3), afters=(0.6, 0.2), good=0.15):

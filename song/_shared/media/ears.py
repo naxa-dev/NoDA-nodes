@@ -2,7 +2,7 @@
 
     python -s ears.py takes|lines_clear|lines ASK.json ANSWER.json
 
-botsong-growth lib/check_takes.py·timing.py에서: 5초 창과 통째로 둘 다 들어 나은 쪽을 쓰고, 음악만 있는 곳에 Whisper가 지어내는 말은 버리고,
+botsong-growth lib/check_takes.py·timing.py에서: 통째로 듣고 모자라면 5초 창으로도 들어 나은 쪽을 쓰고, 음악만 있는 곳에 Whisper가 지어내는 말은 버리고,
 줄의 시작은 여러 창에서 다시 들어 맞춤. 바꾼 것: 말(언어)을 고를 수 있음, 안 들린 줄에서 멈추지 않고 앞뒤로 어림함.
 """
 from __future__ import annotations
@@ -70,7 +70,7 @@ def sung(lyrics: str) -> str:
 def takes(ear, asked: dict) -> dict:
     script, found = sung(asked["lyrics"]), {}
     for path in map(Path, asked["files"]):
-        text, words = listen(ear, load(path), script)
+        text, words = listen(ear, load(path), script, asked["good"])
         wrong = score.rate(script, text)
         credits = sum(text.count(one) for one in CREDITS)
         looped = max((text.count(word) for word in set(text.split()) if len(word) >= 2), default=0) >= 12
@@ -85,24 +85,28 @@ def lost(script: str, text: str) -> list[str]:
     return [word for word in script.split() if len(asr_check.hangul(word)) >= 3 and asr_check.hangul(word) not in heard]
 
 
-def listen(ear, sound, script: str) -> tuple[str, list[dict]]:
-    """(받아쓴 글, 낱말마다의 시각). 짧은 창은 허밍에서 길을 잃지 않고, 통째로는 창 끝에서 낱말이 잘리지 않음: 둘 중 가사와 더 맞는 쪽."""
-    texts, words = [], []
-    for start in np.arange(0.0, max(0.0, len(sound) / SR - 0.5), WINDOW):
-        out = ear({"raw": sound[int(start * SR): int((start + WINDOW) * SR)], "sampling_rate": SR}, return_timestamps="word", generate_kwargs={"no_repeat_ngram_size": 3})
-        text = out["text"].strip()
-        if text and not any(one in text for one in CREDITS):
-            texts.append(text)
-            words += timed(out.get("chunks", []), float(start))
-    pieces = " ".join(texts)
+def listen(ear, sound, script: str, good: float) -> tuple[str, list[dict]]:
+    """(받아쓴 글, 낱말마다의 시각). 통째로 듣고, good보다 많이 틀렸으면 5초씩도 들어 둘 중 가사와 더 맞는 쪽(허밍에서 길을 잃었을 때).
+
+    12-16에 12곡으로 견줌: 통째로가 11곡에서 더 맞았고 10곡은 그것만으로 합격. 5초씩은 곡마다 28초 더 걸림.
+    """
+    text, words = "", []
     try:
         whole = ear({"raw": sound, "sampling_rate": SR}, return_timestamps="word")
+        text, words = whole["text"], timed(whole.get("chunks", []), 0.0)
+        if score.rate(script, text) <= good:
+            return text, words
     except (IndexError, ValueError) as exc:  # transformers가 낱말 시각을 풀다 가끔 냄
-        print(f"통째로 듣기는 실패({type(exc).__name__}), 나눠 들은 것을 씀", flush=True)
-        return pieces, words
-    if score.rate(script, whole["text"]) < score.rate(script, pieces):
-        return whole["text"], timed(whole.get("chunks", []), 0.0)
-    return pieces, words
+        print(f"통째로 듣기는 실패({type(exc).__name__}), 나눠 들음", flush=True)
+    texts, own = [], []
+    for start in np.arange(0.0, max(0.0, len(sound) / SR - 0.5), WINDOW):
+        out = ear({"raw": sound[int(start * SR): int((start + WINDOW) * SR)], "sampling_rate": SR}, return_timestamps="word", generate_kwargs={"no_repeat_ngram_size": 3})
+        piece = out["text"].strip()
+        if piece and not any(one in piece for one in CREDITS):
+            texts.append(piece)
+            own += timed(out.get("chunks", []), float(start))
+    pieces = " ".join(texts)
+    return (text, words) if text and score.rate(script, text) < score.rate(script, pieces) else (pieces, own)
 
 
 def timed(chunks: list, start: float) -> list[dict]:

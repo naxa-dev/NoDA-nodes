@@ -15,7 +15,7 @@ class Comfy:
     """받은 작업표를 모으고, 곧바로 끝난 것으로 답함. others: 남이 맡긴 작업 수. refuse: 다음 작업을 이 글로 거절. fail: 다음 작업이 도중에 실패."""
 
     def __init__(self):
-        self.graphs, self.uploads, self.freed, self.others, self.refuse, self.fail = [], 0, 0, 0, None, None
+        self.graphs, self.uploads, self.freed, self.others, self.refuse, self.fail, self.argv = [], 0, 0, 0, None, None, []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -29,6 +29,8 @@ class Comfy:
             def do_GET(self):
                 if self.path == "/queue":
                     return self._say(200, {"queue_running": [[0, "other"]] * outer.others, "queue_pending": []})
+                if self.path == "/system_stats":
+                    return self._say(200, {"system": {"argv": outer.argv}})
                 if self.path.startswith("/history/"):
                     ident = self.path.rpartition("/")[2]
                     if outer.fail:

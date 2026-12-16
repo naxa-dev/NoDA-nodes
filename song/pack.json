@@ -1,17 +1,37 @@
 {
   "name": "song",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "base": ">=1,<2",
   "description": "가사로 노래를 만들고, 듣고 고르고, 다듬고, 가사가 나오는 시각을 맞춤",
-  "requires": ["comfy"],
-  "programs": ["media_python", "ffmpeg"],
+  "requires": [
+    "comfy"
+  ],
+  "programs": [
+    "media_python",
+    "ffmpeg"
+  ],
   "settings": {
     "whisper": "openai/whisper-large-v3-turbo",
     "models": {
-      "sft": {"unet": "acestep_v1.5_xl_sft_bf16.safetensors", "steps": 50, "cfg": 7.0, "top_p": 1.0, "shift": 3},
-      "turbo": {"unet": "acestep_v1.5_xl_turbo_bf16.safetensors", "steps": 8, "cfg": 1.0, "top_p": 0.9, "shift": 3}
+      "sft": {
+        "unet": "acestep_v1.5_xl_sft_bf16.safetensors",
+        "steps": 50,
+        "cfg": 7.0,
+        "top_p": 1.0,
+        "shift": 3
+      },
+      "turbo": {
+        "unet": "acestep_v1.5_xl_turbo_bf16.safetensors",
+        "steps": 8,
+        "cfg": 1.0,
+        "top_p": 0.9,
+        "shift": 3
+      }
     },
-    "clips": ["qwen_0.6b_ace15.safetensors", "qwen_4b_ace15.safetensors"],
+    "clips": [
+      "qwen_0.6b_ace15.safetensors",
+      "qwen_4b_ace15.safetensors"
+    ],
     "vae": "ace_1.5_vae.safetensors"
   }
 }

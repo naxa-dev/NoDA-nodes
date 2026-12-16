@@ -63,10 +63,17 @@ class Make(Node):
                 "seconds": tools.number(params["seconds"], job.data, "길이", 10, 600), "temperature": params["temperature"], "top_p": model["top_p"]}
         if not song["lyrics"]:
             return Result("fail", "가사가 비어 있음")
-        made = list(had)
-        for seed in range(first, first + params["takes"]):
+        made, seeds = list(had), range(first, first + params["takes"])
+        left = [seed for seed in seeds if not job.path(f"songs/s{seed}.flac").is_file()]  # 끊겼다 다시 돌 때 만든 것은 그대로
+        if len(left) > 1:
+            if wait := api.rest(ctx):
+                return wait
+            for seed in left if api.remembers() else ():
+                ctx.log.info("노래 %s: 작곡하는 중", seed)
+                api.run(tools.composed(tools.graph(song | {"seed": seed}, audio_of=model)), {})
+        for seed in seeds:
             name = f"songs/s{seed}.flac"
-            if not job.path(name).is_file():  # 끊겼다 다시 돌 때 만든 것은 그대로
+            if seed in left:
                 if wait := api.rest(ctx):
                     return wait
                 spent = api.run(tools.graph(song | {"seed": seed}, audio_of=model), {tools.SAVED: job.path(name)}, say=lambda line: ctx.log.info("노래 %s: %s", seed, line))

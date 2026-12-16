@@ -39,11 +39,21 @@ def test_two_are_enough_when_one_is_clear(studio, song):
     jobs.answer(studio.con, job, "ok")
     studio.go()
     assert studio.status(job) == "done", jobs.why_failed(studio.job(job))
-    assert "5" not in studio.comfy.graphs[2] and studio.comfy.graphs[2]["7"] == studio.comfy.graphs[3]["7"]  # 시작할 소리는 먼저 따로
-    refined = studio.comfy.graphs[3]
+    refined = studio.comfy.graphs[2]
     assert (refined["8"]["inputs"]["denoise"], refined["8"]["inputs"]["steps"], refined["7"]["class_type"], refined["5"]["inputs"]["seed"]) == (0.6, 8, "VAEEncodeAudio", 2)
-    assert studio.data_of(job)["polish.used"] == "0.6" and studio.made == [("s2_60.flac", "master"), ("final.wav", "final.mp3")]
+    assert studio.data_of(job)["polish.used"] == "0.6" and studio.made == [("picked.flac", "listen.mp3"), ("s2_60.flac", "master"), ("final.wav", "final.mp3")]
     assert file(studio, job, "song/lines.srt").read_text("utf-8").startswith("1\n00:00:23,891 --> 00:00:27,500\n이 맛이 새해의 기쁨\n") and len(studio.data_of(job)["lines"]) == 2
+
+
+def test_composed_once_when_comfyui_remembers(studio, song):
+    """계산해 둔 것을 남기는 ComfyUI면: 두 곡의 작곡을 먼저 모아 하고, 다듬을 때 같은 작곡을 이어 씀."""
+    studio.comfy.argv, studio.ears.wrong = ["main.py", "--cache-ram", "3", "4"], {"s1.flac": 0.3, "s2.flac": 0.05}
+    job = studio.start(song())
+    jobs.answer(studio.con, job, "ok")
+    studio.go()
+    asked = studio.comfy.graphs
+    assert studio.status(job) == "done" and ["8" in one for one in asked] == [False, False, True, True, False, True]
+    assert asked[0]["5"] == asked[2]["5"] and asked[1]["5"] == asked[3]["5"] == asked[4]["5"] == asked[5]["5"]  # 하나라도 다르면 다시 계산함
 
 
 def test_more_are_made_only_when_none_is_clear(studio, song):
