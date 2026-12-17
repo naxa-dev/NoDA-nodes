@@ -189,3 +189,17 @@ def test_a_line_written_over_the_humming_is_found_where_it_is_sung(monkeypatch):
     spans, moved = ears.refound(ear, sound, [[14.2, 17.4], [31.0, 33.0]], ["버스 창에 노을", "뜨는 알림"])
     assert moved == {0} and abs(spans[0][0] - 27.0) < 0.3 and spans[0][1] <= 30 and spans[1] == [31.0, 33.0]
     assert ears.refound(ear, sound, [[14.2, 17.4], [31.0, 33.0]], ["어디에도 없는 말", "뜨는 알림"]) == ([[14.2, 17.4], [31.0, 33.0]], set())
+
+
+def test_each_word_gets_its_own_time(monkeypatch):
+    """낱말마다 부르기 시작한 때. 안 들린 낱말은 앞뒤 사이, 늘 차례대로, 줄 밖으로 나가지 않음."""
+    pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / "_shared" / "media"))
+    import ears
+    lyrics = "[Verse 1]\n버스 창에 번진 노을\n손안에서 뜨는 알림"
+    words = [{"text": one, "start": a, "end": b} for one, a, b in (("버스", 10.0, 10.5), ("창에", 10.5, 11.6), ("노을", 13.0, 14.0), ("손안에서", 15.0, 16.0), ("뜨는", 16.0, 16.5))]
+    picked = ears.wanted(lyrics, [])
+    first, second = ears.word_starts(lyrics, words, picked, [[10.0, 14.2], [15.0, 18.0]])
+    assert first[0] == 10.0 and first[1] == 10.5 and 10.5 < first[2] < 13.0 == first[3]
+    assert second[:2] == [15.0, 16.0] and 16.0 < second[2] < 18.0
+    assert ears.word_starts(lyrics, [], picked, [[10.0, 14.2], [15.0, 18.0]])[0] == [10.0, 10.99, 11.97, 12.96]  # 아무것도 안 들렸으면 글자 수대로

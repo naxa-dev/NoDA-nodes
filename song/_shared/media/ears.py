@@ -238,7 +238,44 @@ def lines(ear, asked: dict) -> dict:
         heard = [one or number in moved for number, one in enumerate(heard)]
     for number in range(len(spans) - 1):  # 다음 줄과 겹치지 않게
         spans[number][1] = max(spans[number][0] + 0.2, min(spans[number][1], spans[number + 1][0] - 0.05))
-    return {"lines": [{"text": text, "start": round(max(0.0, start), 2), "end": round(end, 2), "heard": sure} for (_, text), (start, end), sure in zip(picked, spans, heard)]}
+    each = word_starts(asked["lyrics"], words, picked, spans)
+    return {"lines": [{"text": text, "start": round(max(0.0, start), 2), "end": round(end, 2), "heard": sure, "words": starts} for (_, text), (start, end), sure, starts in zip(picked, spans, heard, each)]}
+
+
+def word_starts(lyrics: str, words: list[dict], picked: list[tuple[int, str]], spans: list[list[float]]) -> list[list[float]]:
+    """줄의 낱말마다 부르기 시작하는 때: 자막이 노래를 따라가게. 안 들린 낱말은 앞뒤 사이를 글자 수대로."""
+    every = [text for _, texts in timing.sections(lyrics) for text in texts]
+    heard, times = "", []
+    for word in words:  # 길게 끄는 낱말도 부르기 시작한 때부터. 앞의 빈 곳으로 늘어난 것만 줄임
+        letters = timing.hangul(word["text"])
+        long = word["end"] - word["start"]
+        begin = word["start"] if long <= max(1.0, .6 * len(letters)) else word["end"] - .3 * len(letters)
+        heard += letters
+        times += [begin + (word["end"] - begin) * k / len(letters) for k in range(len(letters))]
+    at = {}
+    for a, b, size in difflib.SequenceMatcher(None, "".join(map(timing.hangul, every)), heard, autojunk=False).get_matching_blocks():
+        at |= {a + k: times[b + k] for k in range(size)}
+    begins, count = [], 0
+    for text in every:
+        begins.append(count)
+        count += len(timing.hangul(text))
+    found = []
+    for (number, text), (start, end) in zip(picked, spans):
+        sizes, where, known = [len(timing.hangul(word)) for word in text.split()], begins[number], [(0, start)]
+        letter = 0
+        for size in sizes:
+            hit = next((k for k in range(letter, letter + min(size, 2)) if where + k in at), None) if letter else None
+            if hit is not None and known[-1][1] + .1 < (when := at[where + hit] - .15 * (hit - letter)) < end - .1:
+                known.append((letter, when))
+            letter += size
+        known.append((max(letter, 1), max(end - .25, known[-1][1] + .1)))
+        spots, letter = [], 0
+        for size in sizes:
+            (a, t0), (b, t1) = next(pair for pair in zip(known, known[1:]) if pair[0][0] <= letter <= pair[1][0] and (letter < pair[1][0] or pair[1] is known[-1]))
+            spots.append(round(t0 + (t1 - t0) * (letter - a) / max(1, b - a), 2))
+            letter += size
+        found.append(spots)
+    return found
 
 
 if __name__ == "__main__":

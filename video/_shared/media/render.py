@@ -200,7 +200,9 @@ def glow(frame: np.ndarray, x: float, y: float, r: int, colour: np.ndarray) -> N
 
 
 def word_times(line: dict) -> list[float]:
-    """낱말마다 노랗게 바뀔 때: 줄의 시간을 글자 수대로 나눔."""
+    """낱말마다 노랗게 바뀔 때: 노래에서 잰 것이 있으면 그것, 없으면 줄의 시간을 글자 수대로 나눔."""
+    if len(line.get("sung") or []) == len(line["words"]):
+        return line["sung"]
     weights = [max(1, len(re.findall(r"\w", one["text"]))) for one in line["words"]]
     each, at, found = (line["end"] - line["start"]) / sum(weights), line["start"], []
     for weight in weights:
@@ -231,6 +233,14 @@ def part(asked: dict, first: int, last: int, target: str) -> int:
     return last - first
 
 
+def gain(asked: dict, seconds: float) -> float:
+    """쓸 부분이 -14 LUFS가 되게 통째로 올리거나 내릴 만큼(dB). loudnorm은 후렴과 1절의 크기 차이를 없앰(사장님 12-17: 후렴이 큰 쪽이 좋음)."""
+    said = subprocess.run([asked["ffmpeg"], "-hide_banner", "-nostats", "-ss", f"{asked['start']:.3f}", "-t", f"{seconds:.3f}", "-i", asked["sound"], "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+                          capture_output=True).stderr.decode("utf-8", "replace")
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", said)
+    return max(-20.0, min(20.0, -14 - float(found[-1]))) if found else 0.0
+
+
 def main() -> None:
     asked = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     size.use(asked["width"], asked["height"], asked["fps"])
@@ -255,7 +265,7 @@ def main() -> None:
     (work / "parts.txt").write_text("".join(f"file '{Path(cut[2]).name}'\n" for cut in cuts), encoding="utf-8")
     seconds = total / size.FPS
     subprocess.run([asked["ffmpeg"], "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(work / "parts.txt"), "-ss", f"{asked['start']:.3f}", "-t", f"{seconds:.3f}", "-i", asked["sound"], "-map", "0:v", "-map", "1:a",
-                    "-c:v", "copy", "-af", f"afade=t=in:d=0.08,afade=t=out:st={max(0, seconds - 1):.2f}:d=1,loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], check=True)
+                    "-c:v", "copy", "-af", f"volume={gain(asked, seconds):.2f}dB,aresample=192000,alimiter=limit=0.84:level=disabled:attack=5:release=80,aresample=48000,afade=t=in:d=0.08,afade=t=out:st={max(0, seconds - 1):.2f}:d=1", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(out)], check=True)
     for cut in cuts:
         Path(cut[2]).unlink()
 

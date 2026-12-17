@@ -24,13 +24,18 @@ def own(key: str):
 def scenes(found) -> list[dict]:
     """[{no, label, scene}]. 글이면 한 줄에 장면 하나: "3 | 장면" 또는 장면만. 목록이면 글이나 {"label", "scene"}."""
     made = []
-    for one in found if isinstance(found, list) else str(found).splitlines():
+    if not isinstance(found, list):
+        found = [one for one in str(found).splitlines() if any(letter.isalpha() for letter in one)]  # 빈 줄, 가로줄(---)
+        if sum("|" in one for one in found) * 2 > len(found):  # 장면마다 |가 있으면, 없는 줄은 "장면:" 같은 머리말
+            found = [one for one in found if "|" in one]
+    for one in found:
         if isinstance(one, dict):
             label, text = str(one.get("label", "")), str(one.get("scene", ""))
         else:
             label, bar, text = str(one).partition("|")
             if not bar:
-                label, text = "", re.sub(r"^\s*(?:\d+\s*[.)]|[-*•])\s+", "", label)
+                text = label
+            text, label = (re.sub(r"^\s*(?:\d+\s*[.)]|[-*•])\s+", "", one) for one in (text, label if bar else ""))
         if text.strip():
             made.append({"no": len(made) + 1, "label": label.strip(), "scene": text.strip().rstrip(".")})
     if not made:

@@ -6,14 +6,17 @@ from noda_packs.picture import tools
 
 from common.node import Node, Result, fill, keys_in
 
-FIXED = {"type": "object", "additionalProperties": False, "required": ["scenes"], "properties": {"scenes": {"type": "array", "items": {
-    "type": "object", "additionalProperties": False, "required": ["no", "scene"], "properties": {"no": {"type": "integer"}, "scene": {"type": "string"}}}}}}
+FIXED = {"type": "object", "additionalProperties": False, "required": ["hero", "style", "scenes"], "properties": {
+    "hero": {"type": "string", "description": "주인공의 생김새나 늘 입는 옷을 바꾸라고 했을 때만, 고친 주인공 글 전체. 아니면 빈 글"},
+    "style": {"type": "string", "description": "그림체를 바꾸라고 했을 때만, 새 그림체 글 전체. 아니면 빈 글"},
+    "scenes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["no", "scene"], "properties": {"no": {"type": "integer"}, "scene": {"type": "string"}}}}}}
+CHANGED = "changed"  # drawn.json에서 고쳐 달라고 해 바뀐 주인공과 그림체
 
 
 class Draw(Node):
     title = "그림 그리기"
     about = ("장면을 적은 글마다 그림을 한 장씩 그립니다. 주인공을 먼저 한 장 그려 두고 장면마다 그 그림을 보며 그려서, 얼굴과 머리와 옷이 이어집니다. 이 PC의 ComfyUI로 그려 돈은 들지 않고, 한 장에 16초쯤 "
-             "걸립니다. 되돌아오면 고칠 점이 가리키는 장면만 다시 그리고 나머지는 그대로 둡니다. 사람이 '3번은 눈 오게'처럼 적어 돌려보내도 됩니다.")
+             "걸립니다. 되돌아오면 고칠 점이 가리키는 장면만 다시 그리고 나머지는 그대로 둡니다. 사람이 '3번은 눈 오게', '주인공 머리를 단발로', '그림체를 수채화로'처럼 적어 돌려보내도 됩니다.")
     uses = ["comfy"]
     role = "worker"  # 고칠 점이 말로 왔을 때만 부름
     params = {
@@ -45,13 +48,20 @@ class Draw(Node):
         size, base = (params["width"], params["height"]), params["seed"] or job.id * 100 + 1
         kept_at = job.path("picture/drawn.json")
         kept = json.loads(kept_at.read_text("utf-8")) if kept_at.is_file() else {}
+        source = {key: words[key] for key in ("hero", "style")}
+        if (kept.get(CHANGED) or {}).get("from") == source:  # 앞에서 고친 주인공과 그림체. 앞 노드가 새로 골랐으면 새것으로
+            words |= kept[CHANGED]["to"]
         want = ctx.memory.get("want")
         if want is None:
-            want = ctx.memory["want"] = self._wanted(job, ctx, kept, base)
+            want = self._wanted(job, ctx, kept, base, words)
+            if any(words[key] != source[key] for key in source):
+                kept[CHANGED] = {"from": source, "to": {key: words[key] for key in source}}
+                self._save(kept_at, kept)
+            ctx.memory["want"] = want
 
         hero, shown = job.path("picture/hero.png"), None
         if words["hero"] and any(tools.HERO in one["scene"] for one in want):
-            about = {"text": f"{words['style']}. Full body front view of {words['hero']}, standing relaxed, friendly face, plain light background. {self._end(words)}", "seed": base, "size": list(size)}
+            about = {"text": f"{words['style']}. Full body front view of {words['hero']}, standing relaxed, friendly face, plain empty background. {self._end(words)}", "seed": base, "size": list(size)}
             if kept.get("hero") != about or not hero.is_file():
                 if wait := api.rest(ctx):
                     return wait
@@ -104,8 +114,8 @@ class Draw(Node):
         path.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
 
     @staticmethod
-    def _wanted(job, ctx, kept, base):
-        """그릴 장면들. 앞에서 그린 뒤 받은 장면 글이 그대로면 그때 고친 글과 번호를 이어 씀."""
+    def _wanted(job, ctx, kept, base, words):
+        """그릴 장면들. 앞에서 그린 뒤 받은 장면 글이 그대로면 그때 고친 글과 번호를 이어 씀. 주인공이나 그림체를 바꾸라고 했으면 words를 고침."""
         want = []
         for one in tools.scenes(job.data["scenes"]):
             had = kept.get(str(one["no"])) or {}
@@ -122,8 +132,10 @@ class Draw(Node):
         else:
             told = "\n".join(f"{one['no']}. {one['scene']}" for one in want)
             known = {one["no"] for one in want}
-            found = ctx.agent.run(f"## 지금 장면들\n{told}", form=FIXED, name="fix", also=lambda said: [] if said["scenes"] and all(one["no"] in known and one["scene"].strip() for one in said["scenes"])
-                                  else ["다시 그릴 장면이 하나는 있어야 하고, no는 지금 장면의 번호여야 함"])
+            found = ctx.agent.run(f"## 주인공\n{words['hero'] or '(없음)'}\n\n## 그림체\n{words['style']}\n\n## 지금 장면들\n{told}", form=FIXED, name="fix",
+                                  also=lambda said: [] if (said["scenes"] or said["hero"].strip() or said["style"].strip()) and all(one["no"] in known and one["scene"].strip() for one in said["scenes"])
+                                  else ["바꿀 것이 하나는 있어야 하고, no는 지금 장면의 번호여야 함"])
+            words |= {key: found[key].strip().rstrip(".,") for key in ("hero", "style") if found[key].strip()}
             fixed = {one["no"]: one["scene"].strip().rstrip(".") for one in found["scenes"]}
         for one in want:
             if one["no"] in fixed:

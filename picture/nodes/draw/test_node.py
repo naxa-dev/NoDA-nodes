@@ -6,6 +6,7 @@ import pytest
 from common import jobs, packs, settings, workflow
 
 SCENES = "1 | HERO running after a bus, snowy street.\n1 | an empty bus stop at night\n표지 | HERO smiling with a friend, HERO waves"
+SAME = {"hero": "", "style": ""}
 
 
 @pytest.fixture
@@ -47,7 +48,7 @@ def test_only_the_wrong_ones_again(studio, flow):
 
 
 def test_a_person_says_what_to_change(studio, flow, claude):
-    claude.say({"answer": {"scenes": [{"no": 9, "scene": "x"}]}}, {"answer": {"scenes": [{"no": 2, "scene": "an empty bus stop at night, heavy snow falling."}]}})
+    claude.say({"answer": SAME | {"scenes": [{"no": 9, "scene": "x"}]}}, {"answer": SAME | {"scenes": [{"no": 2, "scene": "an empty bus stop at night, heavy snow falling."}]}})
     job = studio.start(flow())
     jobs.answer(studio.con, job, "redo", reason="2번은 눈 오게")
     studio.go()
@@ -56,7 +57,7 @@ def test_a_person_says_what_to_change(studio, flow, claude):
     assert studio.shown == [["0", "1", "2", "3"], ["0", "2"]]  # 고친 것만 다시 봄
     studio.seen[:] = [{"1": {"letters": ["ABC"]}}]  # 그 뒤 다른 것을 다시 그려도 고친 장면은 그대로
     jobs.answer(studio.con, job, "redo", reason="1번 다시")
-    claude.say({"answer": {"scenes": [{"no": 1, "scene": "HERO running after a bus, snowy street"}]}})
+    claude.say({"answer": SAME | {"scenes": [{"no": 1, "scene": "HERO running after a bus, snowy street"}]}})
     studio.go()
     made = studio.data_of(job)["pictures.made"]
     assert "heavy snow" in made[1]["scene"] and [one["seed"] for one in made] == [9, 8, 7]
@@ -70,3 +71,27 @@ def test_goes_on_where_it_stopped(studio, flow):
 
 def test_sizes_are_checked(studio, flow):
     assert any("16의 배수" in one for one in workflow.look(flow(width=1080)).errors)
+
+
+def test_a_person_changes_the_hero_and_the_style(studio, flow, claude):
+    """주인공을 바꾸면 기준 그림과 주인공이 나오는 장면만, 그림체를 바꾸면 모두. 뒤에 다른 것을 고쳐도 이어짐."""
+    claude.say({"answer": SAME | {"hero": "a woman of thirty with a short bob", "scenes": []}}, {"answer": SAME | {"style": "ink wash", "scenes": []}}, {"answer": SAME | {"scenes": [{"no": 2, "scene": "a dark stop"}]}})
+    job = studio.start(flow())
+    texts = []
+    for reason in ("머리를 단발로", "수묵화로", "2번은 어둡게"):
+        before = len(studio.comfy.graphs)
+        jobs.answer(studio.con, job, "redo", reason=reason)
+        studio.go()
+        assert studio.status(job) == "needs_person", jobs.why_failed(studio.job(job))
+        texts.append(studio.comfy.texts()[before:])
+    assert [len(one) for one in texts] == [3, 4, 1]
+    assert "short bob" in texts[0][0] and "watercolour" in texts[0][0] and "short bob" in texts[1][0] and all("ink wash" in one for one in texts[1]) and "ink wash" in texts[2][0] and "a dark stop" in texts[2][0]
+
+
+def test_only_scenes_are_drawn(studio):
+    from common import packs
+    packs.mount()
+    from noda_packs.picture import tools
+    said = "장면 목록입니다:\n\n---\n1. 버스 창에 | HERO on a bus.\n- 손안에서 | a phone\n3 | a street\n표지 | HERO smiling"
+    assert [(one["no"], one["label"], one["scene"]) for one in tools.scenes(said)] == [(1, "버스 창에", "HERO on a bus"), (2, "손안에서", "a phone"), (3, "3", "a street"), (4, "표지", "HERO smiling")]
+    assert [one["scene"] for one in tools.scenes("1. a cat\n2. a dog")] == ["a cat", "a dog"]

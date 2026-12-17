@@ -39,7 +39,7 @@ class Make(Node):
         return list(dict.fromkeys([*super().reads(step, params), *(name for key in FILLED for name in keys_in(str(params.get(key) or "")))]))
 
     def run(self, job, ctx, params):
-        lines = [{"text": str(one["text"]), "start": float(one["start"]), "end": float(one["end"])} for one in job.data["lines"]]
+        lines = [{"text": str(one["text"]), "start": float(one["start"]), "end": float(one["end"]), "sung": one.get("words")} for one in job.data["lines"]]
         if not lines:
             return Result("fail", "쓸 줄이 없음: 줄마다의 시각이 비어 있습니다")
         text = {key: fill(params[key], job.data).strip() for key in FILLED}

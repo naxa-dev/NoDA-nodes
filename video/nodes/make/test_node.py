@@ -71,3 +71,10 @@ def test_a_long_silence_between_lines_is_told(cinema):
 def test_no_pictures_or_lines_say_so(cinema):
     job = cinema.start(cinema.film("f", MAKE, lines=[]))
     assert cinema.status(job) == "failed" and "쓸 줄이 없음" in cinema.log()
+
+
+def test_words_light_up_when_they_are_sung(cinema, monkeypatch):
+    """가사 시각 노드가 낱말마다 잰 때를 그대로 넘김. 없으면 프로그램이 글자 수로 나눔."""
+    lines = [{"text": "떡국 한 그릇", "start": 1.0, "end": 3.0, "words": [1.0, 2.2, 2.5]}, {"text": "둘", "start": 4.0, "end": 6.0}]
+    cinema.start(cinema.film("f", MAKE, lines=lines, labels=("1", "2", "표지")))
+    assert [one["sung"] for one in cinema.asked[0][1]["lines"]] == [[1.0, 2.2, 2.5], None]

@@ -1,6 +1,6 @@
 {
   "name": "video",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "base": ">=1,<2",
   "description": "그림과 소리와 줄마다의 시각으로 영상과 표지를 만들고, 다 된 영상을 검사함. 세로·가로·네모",
   "programs": ["media_python", "ffmpeg", "ffprobe"],
