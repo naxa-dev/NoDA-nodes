@@ -3,6 +3,7 @@
     python -s master.py IN OUT.wav '{"loudness": -14, "side_cut_db": -6, "ring_cut": true}'
 """
 import json
+import re
 import subprocess
 import sys
 
@@ -29,10 +30,30 @@ def chain(source: str, asked: dict) -> str:
         if own:
             steps.append(cuts(own, OWN_WIDTH))
     return ",".join([*steps, "highpass=f=30", "deesser=i=0.4:m=0.5:f=0.5:s=o", "treble=g=-2.0:f=8000", "lowpass=f=16500",
-                     "acompressor=threshold=0.18:ratio=1.8:attack=30:release=300:knee=4:makeup=1.2", "alimiter=limit=0.89:level=disabled",
-                     f"loudnorm=I={float(asked['loudness'])}:TP=-1.0:LRA=9"])
+                     "acompressor=threshold=0.18:ratio=1.8:attack=30:release=300:knee=4:makeup=1.2"])
+
+
+def loudness(path: str, steps: str = "") -> float:
+    """사람 귀로 느끼는 크기(LUFS)."""
+    said = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", f"{steps}ebur128=framelog=quiet", "-f", "null", "-"], capture_output=True, check=True).stderr.decode("utf-8", "replace")
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", said)[-1])
+
+
+def finish(source: str, target: str, asked: dict) -> None:
+    """곡 전체를 같은 만큼만 키우거나 줄여 크기를 맞춤. 봉우리를 누르면 조금 작아지므로 재서 다시 맞춤.
+
+    loudnorm은 조용한 곳을 올리고 큰 곳을 내려, 후렴이 1절보다 커지던 것이 사라짐(12-17: #5는 후렴이 1.3 컸는데 오히려 1.0 작아짐. 크기도 0.7 빗나감).
+    """
+    steps, want = chain(source, asked), float(asked["loudness"])
+    gain = max(-30.0, min(30.0, want - loudness(source, steps + ",")))
+    for _ in range(3):
+        peaks = "aresample=192000,alimiter=limit=0.88:level=disabled:attack=5:release=80"  # 표본 사이의 봉우리까지 -1 아래로
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", source, "-af", f"{steps},volume={gain:.2f}dB,{peaks}", "-ar", "48000", "-ac", "2", target], check=True)
+        off = want - loudness(target)
+        if abs(off) < 0.2 or not -30 < gain + off < 30:
+            break
+        gain += off
 
 
 if __name__ == "__main__":
-    source, target, asked = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", source, "-af", chain(source, asked), "-ar", "48000", "-ac", "2", target], check=True)
+    finish(sys.argv[1], sys.argv[2], json.loads(sys.argv[3]))

@@ -7,6 +7,7 @@ botsong-growth lib/check_takes.py·timing.py에서: 통째로 듣고 모자라�
 """
 from __future__ import annotations
 
+import difflib
 import json
 from pathlib import Path
 import re
@@ -182,6 +183,48 @@ def lines_clear(ear, asked: dict) -> dict:
     return {Path(path).name: timing.line_clarity(ear, load(path), [spans[number] for number in keep], texts) for path in asked["files"]}
 
 
+LOOK, STEP = 6.0, 2.0  # 다시 찾을 때 한 번에 듣는 길이와 옮기는 걸음(초)
+
+
+def refound(ear, sound, spans: list[list[float]], texts: list[str]) -> tuple[list[list[float]], set[int]]:
+    """(시각, 옮긴 줄들). 적힌 자리에서 그 줄이 들리지 않으면 앞뒤 줄 사이를 훑어 정말 부르는 곳으로 옮김.
+
+    통째로 들은 낱말 시각은 긴 허밍 앞으로 끌려가기도 함(12-16 #7: 27초에 부르는 첫 줄이 14초로 적혀, 허밍에 자막이 뜸). 못 찾으면 그대로 둠.
+    """
+    spans, moved, total = [list(one) for one in spans], set(), len(sound) / SR
+    for number, text in enumerate(texts):
+        start, end = spans[number]
+        low = spans[number - 1][1] if number else max(0.0, start - 15.0)
+        high = spans[number + 1][0] + 0.3 if number + 1 < len(spans) else min(total, end + 15.0)
+        if high - low < end - start + 2.0 or timing.line_heard(ear, sound, [(start, end)], [text], befores=(0.6, 0.2), afters=(0.5,), good=0.5)[0][0] <= 0.5:
+            continue
+        if place := _sought(ear, sound, text, low, high):
+            spans[number], _ = list(place), moved.add(number)
+            print(f"{text}: {start:.1f}초가 아니라 {place[0]:.1f}초", flush=True)
+    return spans, moved
+
+
+def _sought(ear, sound, text: str, low: float, high: float) -> tuple[float, float] | None:
+    """low와 high 사이에서 이 줄을 가장 온전히 부르는 곳."""
+    want, found = timing.hangul(text), []
+    for at in np.arange(low, max(low + 0.1, high - 1.0), STEP):
+        out = ear({"raw": sound[int(at * SR): int(min(high + 1.0, at + LOOK) * SR)], "sampling_rate": SR}, return_timestamps="word")
+        words = timed(out.get("chunks", []), float(at))
+        letters = [(letter, number) for number, word in enumerate(words) for letter in timing.hangul(word["text"])]
+        same = [one for one in difflib.SequenceMatcher(None, want, "".join(letter for letter, _ in letters), autojunk=False).get_matching_blocks() if one.size]
+        if not same or sum(one.size for one in same) < 0.6 * len(want):
+            continue
+        first, last = letters[same[0].b][1], letters[same[-1].b + same[-1].size - 1][1]
+        if words[first]["start"] - at < 0.3 and at > low:  # 창의 첫 낱말은 창 앞으로 끌려감: 다른 창에서 잰 것을 씀
+            continue
+        found.append((sum(one.size for one in same), words[first]["start"], words[last]["end"]))
+    best = [one for one in found if one[0] == max(many for many, _, _ in found)]
+    if not best:
+        return None
+    begin = float(np.median([one[1] for one in best]))
+    return begin, max(begin + 0.5, float(np.median([one[2] for one in best])))
+
+
 def lines(ear, asked: dict) -> dict:
     words = json.loads(Path(asked["words"]).read_text(encoding="utf-8"))["words"]
     picked = wanted(asked["lyrics"], asked["sections"])
@@ -189,7 +232,10 @@ def lines(ear, asked: dict) -> dict:
         return {"lines": []}
     spans, heard = rough(asked["lyrics"], words, picked)
     if asked["exact"]:
-        spans = timing.pin_onsets(ear, load(asked["file"]), spans, [text for _, text in picked])
+        sound = load(asked["file"])
+        spans = timing.pin_onsets(ear, sound, spans, [text for _, text in picked])
+        spans, moved = refound(ear, sound, spans, [text for _, text in picked])
+        heard = [one or number in moved for number, one in enumerate(heard)]
     for number in range(len(spans) - 1):  # 다음 줄과 겹치지 않게
         spans[number][1] = max(spans[number][0] + 0.2, min(spans[number][1], spans[number + 1][0] - 0.05))
     return {"lines": [{"text": text, "start": round(max(0.0, start), 2), "end": round(end, 2), "heard": sure} for (_, text), (start, end), sure in zip(picked, spans, heard)]}

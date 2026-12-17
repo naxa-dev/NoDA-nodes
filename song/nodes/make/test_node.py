@@ -82,12 +82,12 @@ def test_new_words_when_the_songs_stay_unclear(studio, s, claude, clear):
     else:
         assert studio.status(job) == "needs_person" and [one["seed"] for one in data["songs.made"]] == [5, 6, 7, 8] and len(claude.calls()) == 2  # 끝없이 돌지 않음
     asked = json.dumps(claude.calls()[1]["stdin"], ensure_ascii=False)
-    assert "안 들린 말(자주 안 들린 것부터): 떡국" in asked and "지난 가사" in asked and "88%만" in asked
+    assert "안 들린 말(자주 안 들린 것부터): 떡국" in asked and "앞서 낸 답" in asked and "88%만" in asked  # 지난 가사는 AI 노드가 스스로 봄(베이스 12-17)
 
 
 def test_nobody_sings(studio, song):
     job = studio.start(song())
-    assert studio.status(job) == "needs_person" and "조건이 맞지" in json.loads(studio.job(job)["question_json"])["message"] and "목소리가 들리지 않음" in studio.data_of(job)["song.heard"]
+    assert studio.status(job) == "needs_person" and "목소리가 들리지 않음" in json.loads(studio.job(job)["question_json"])["message"] and "목소리가 들리지 않음" in studio.data_of(job)["song.heard"]
 
 
 def test_a_person_who_does_not_like_it_gets_new_ones(studio, song):
@@ -170,3 +170,22 @@ def test_humming_and_made_up_words_around_the_song_do_not_count(monkeypatch):
     assert score.rate(words, words) == score.rate(words, f"아르바이트 아라라라 {words} 아 아 아 아 협조해 주신 모든 분들께 감사드립니다") == 0
     assert score.rate(words, "이불 밖은 위험해 아 아 아 아 아 문틈에 선 찬바람") == 0
     assert score.rate(words, "이불 밖은 위험해") > 0.4 and score.rate(words, "아 아 아 아") == 1 and score.rate(words, "") == 1  # 빠진 줄은 그대로 셈
+
+
+def test_a_line_written_over_the_humming_is_found_where_it_is_sung(monkeypatch):
+    """적힌 자리에서 들리지 않는 줄만 앞뒤 줄 사이에서 다시 찾음. 들리는 줄과, 어디에도 없는 줄은 그대로."""
+    np = pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / "_shared" / "media"))
+    import ears
+    sung = [("버스", 27.0, 27.8), ("창에", 27.8, 28.4), ("노을", 28.6, 29.5), ("뜨는", 31.0, 32.0), ("알림", 32.0, 33.0)]
+
+    def ear(asked, return_timestamps=False, generate_kwargs=None):  # 소리의 값이 곧 그 시각
+        raw = asked["raw"]
+        begin, end = float(raw[0]), float(raw[-1])
+        inside = [(text, max(a, begin), min(b, end)) for text, a, b in sung if a < end - 0.2 and b > begin + 0.2]
+        return {"text": " ".join(text for text, _, _ in inside) or "아멘", "chunks": [{"text": text, "timestamp": (a - begin, b - begin)} for text, a, b in inside]}
+
+    sound = np.arange(0, 40 * ears.SR) / ears.SR
+    spans, moved = ears.refound(ear, sound, [[14.2, 17.4], [31.0, 33.0]], ["버스 창에 노을", "뜨는 알림"])
+    assert moved == {0} and abs(spans[0][0] - 27.0) < 0.3 and spans[0][1] <= 30 and spans[1] == [31.0, 33.0]
+    assert ears.refound(ear, sound, [[14.2, 17.4], [31.0, 33.0]], ["어디에도 없는 말", "뜨는 알림"]) == ([[14.2, 17.4], [31.0, 33.0]], set())
