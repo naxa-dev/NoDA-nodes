@@ -32,10 +32,14 @@ def main(order, answer):
 
 
 def faces(image, model):
-    """얼굴마다 [위, 아래]를 그림 높이의 비율로."""
-    high, wide = image.shape[:2]
-    _, seen = cv2.FaceDetectorYN.create(model, "", (wide, high), 0.7, 0.3, 50).detect(image)
-    return [[round(float(one[1]) / high, 3), round(float(one[1] + one[3]) / high, 3)] for one in (seen if seen is not None else [])]
+    """얼굴마다 [위, 아래]를 그림 높이의 비율로. 크게 나온 얼굴은 줄여서 봐야 찾음(12-17: 46장에서 원래 크기로 놓친 셋을 찾음)."""
+    for scale in (1.0, .4):
+        small = image if scale == 1 else cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        high, wide = small.shape[:2]
+        _, seen = cv2.FaceDetectorYN.create(model, "", (wide, high), 0.7, 0.3, 50).detect(small)
+        if seen is not None and len(seen):
+            return [[round(float(one[1]) / high, 3), round(float(one[1] + one[3]) / high, 3)] for one in seen]
+    return []
 
 
 def sheets(folder, files, across, rows):

@@ -1,6 +1,6 @@
 {
   "name": "picture",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "base": ">=1,<2",
   "description": "장면 글로 그림을 그리고(같은 사람을 장면마다 그대로), 글자와 얼굴 자리를 검사함",
   "requires": ["comfy"],
