@@ -130,7 +130,7 @@ class Draw(Node):
         if isinstance(items, list) and items and all(isinstance(item, dict) and item.get("no") for item in items):  # 그림 검사가 고른 번호: 글은 두고 다시 그림
             fixed = {item["no"]: None for item in items}
         else:
-            told = "\n".join(f"{one['no']}. {one['scene']}" for one in want)
+            told = "\n".join(f"{one['no']}. {one['scene']}" + (f" [벌써 {again}번 다시 그렸지만 안 됨. 보여 줄 것: {one['label'] or '이 장면의 뜻'}]" if (again := one["seed"] - base) >= 2 else "") for one in want)
             known = {one["no"] for one in want}
             found = ctx.agent.run(f"## 주인공\n{words['hero'] or '(없음)'}\n\n## 그림체\n{words['style']}\n\n## 지금 장면들\n{told}", form=FIXED, name="fix",
                                   also=lambda said: [] if (said["scenes"] or said["hero"].strip() or said["style"].strip()) and all(one["no"] in known and one["scene"].strip() for one in said["scenes"])

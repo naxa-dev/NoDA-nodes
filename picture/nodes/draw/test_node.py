@@ -95,3 +95,15 @@ def test_only_scenes_are_drawn(studio):
     said = "장면 목록입니다:\n\n---\n1. 버스 창에 | HERO on a bus.\n- 손안에서 | a phone\n3 | a street\n표지 | HERO smiling"
     assert [(one["no"], one["label"], one["scene"]) for one in tools.scenes(said)] == [(1, "버스 창에", "HERO on a bus"), (2, "손안에서", "a phone"), (3, "3", "a street"), (4, "표지", "HERO smiling")]
     assert [one["scene"] for one in tools.scenes("1. a cat\n2. a dog")] == ["a cat", "a dog"]
+
+
+def test_a_scene_that_keeps_failing_is_told_so(studio, flow, claude):
+    """두 번 넘게 다시 그린 장면은 더 쉬운 장면으로 새로 쓰게, 몇 번째인지와 보여 줄 줄을 알려 줌."""
+    fix = {"answer": SAME | {"scenes": [{"no": 2, "scene": "a quiet bus stop"}]}}
+    claude.say(fix, fix, fix)
+    job = studio.start(flow())
+    for _ in range(3):
+        jobs.answer(studio.con, job, "redo", reason="2번이 이상함")
+        studio.go()
+    asked = [json.dumps(one["stdin"], ensure_ascii=False) for one in claude.calls()]
+    assert "벌써" not in asked[0] + asked[1] and "벌써 2번 다시 그렸지만 안 됨. 보여 줄 것: 1]" in asked[2]
